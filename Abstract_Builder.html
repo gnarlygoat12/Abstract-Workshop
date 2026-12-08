@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scientific Abstract Builder</title>
+<style>
+  :root{
+    --bg:#f6f5f1; --card:#ffffff; --ink:#1f2328; --muted:#5f6670; --line:#e3e1da;
+    --accent:#7a1f2b; --accent-soft:#f3e7e8; --miss:#b42318; --miss-bg:#fdecea;
+    --kt-disease:#fde68a; --kt-outcome:#bfdbfe; --kt-exposure:#bbf7d0; --kt-sample:#fbcfe8;
+    --kt-inclusion:#ddd6fe; --kt-exclusion:#fed7aa; --kt-parent:#a5f3fc;
+    --kt-thing:#fde68a; --kt-phenom:#bfdbfe; --kt-func:#bbf7d0; --kt-problem:#fbcfe8; --kt-dv:#ddd6fe; --kt-model:#fed7aa; --kt-manip:#a5f3fc; --kt-assays:#d9f99d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  header{background:var(--accent);color:#fff;padding:22px 28px}
+  header h1{margin:0 0 4px;font-size:22px;font-weight:650;letter-spacing:.2px}
+  header p{margin:0;opacity:.9;max-width:900px}
+  .wrap{max-width:1400px;margin:0 auto;padding:20px 24px 60px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:18px}
+  h2{font-size:17px;margin:0 0 10px;color:var(--accent)}
+  h3{font-size:14px;margin:0 0 6px}
+  .intro{color:var(--muted);margin:0 0 14px}
+  .toolbar-top{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+  button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 12px;cursor:pointer;color:var(--ink)}
+  button:hover{border-color:#bbb}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{filter:brightness(1.1)}
+
+  /* Key terms */
+  .kt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+  .kt-item{border:1px solid var(--line);border-radius:8px;padding:12px 14px;border-left-width:6px}
+  .kt-item label{display:block;font-weight:650;font-size:13px;letter-spacing:.4px;margin-bottom:4px}
+  .kt-item .help{font-size:13px;color:var(--muted);margin:0 0 8px}
+  .kt-item input{width:100%;font:inherit;padding:7px 9px;border:1px solid #cfccc4;border-radius:6px}
+  .kt-item[data-kt=disease]{border-left-color:var(--kt-disease)}
+  .kt-item[data-kt=outcome]{border-left-color:var(--kt-outcome)}
+  .kt-item[data-kt=exposure]{border-left-color:var(--kt-exposure)}
+  .kt-item[data-kt=sample]{border-left-color:var(--kt-sample)}
+  .kt-item[data-kt=inclusion]{border-left-color:var(--kt-inclusion)}
+  .kt-item[data-kt=exclusion]{border-left-color:var(--kt-exclusion)}
+  .kt-item[data-kt=parent]{border-left-color:var(--kt-parent)}
+  .sample-group{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;border:1px dashed var(--line);border-radius:8px;padding:12px}
+  .sample-group > .gh{grid-column:1/-1;font-size:13px;color:var(--muted);margin:0}
+
+  /* Main layout */
+  .main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:start}
+  .pos-narrow{display:none}
+  @media (max-width:1050px){.pos-wide{display:none}.pos-narrow{display:inline}.main{grid-template-columns:minmax(0,1fr)}.preview{position:static!important;max-height:none!important}}
+
+  .step{padding:12px 0;border-top:1px solid var(--line)}
+  .step:first-of-type{border-top:0;padding-top:2px}
+  .guide{font-size:13px;font-style:italic;color:var(--muted);margin-bottom:8px}
+  .rule{display:inline-block;font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;background:var(--accent-soft);color:var(--accent);border-radius:4px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+  .stem{margin-bottom:6px}
+  .opt{display:flex;gap:8px;align-items:flex-start;padding:5px 8px;border-radius:6px;margin:2px 0 2px 6px}
+  .opt:hover{background:#faf9f6}
+  .opt.off{opacity:.45}
+  .opt > input[type=checkbox],.opt > input[type=radio]{margin-top:5px;flex:none;accent-color:var(--accent);width:15px;height:15px}
+  .opt .tag{font-size:11.5px;color:var(--muted);min-width:34px;margin-top:3px;flex:none}
+  .opt .body{flex:1;min-width:0;line-height:2.05}
+  .line{line-height:2.05}
+
+  input.fill{font:inherit;font-size:14px;border:0;border-bottom:1.5px solid #b9b5aa;background:#fffdf5;padding:1px 4px;min-width:5ch;max-width:100%;border-radius:3px 3px 0 0}
+  input.fill:focus{outline:none;border-bottom-color:var(--accent);background:#fff7e0}
+  input.fill::placeholder{color:#9a958a;font-style:italic}
+  textarea.fill{width:100%;min-height:84px;font:inherit;font-size:14px;border:1px solid #cfccc4;border-radius:6px;padding:8px 10px;background:#fffdf5;resize:vertical}
+  textarea.fill:focus{outline:none;border-color:var(--accent)}
+
+  .chip{border-radius:4px;padding:1px 5px;font-weight:600;font-size:13.5px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+  .chip.empty{font-weight:500;font-style:italic;font-size:12px;letter-spacing:.3px;opacity:.85}
+  .chip[data-kt=disease],.kt-disease{background:var(--kt-disease)}
+  .chip[data-kt=outcome],.kt-outcome{background:var(--kt-outcome)}
+  .chip[data-kt=exposure],.kt-exposure{background:var(--kt-exposure)}
+  .chip[data-kt=sample],.kt-sample{background:var(--kt-sample)}
+  .chip[data-kt=inclusion],.kt-inclusion{background:var(--kt-inclusion)}
+  .chip[data-kt=exclusion],.kt-exclusion{background:var(--kt-exclusion)}
+  .chip[data-kt=parent],.kt-parent{background:var(--kt-parent)}
+
+  .kt-item[data-kt=thing]{border-left-color:var(--kt-thing)}
+  .chip[data-kt=thing],.kt-thing{background:var(--kt-thing)}
+  .abstract.hl .miss.kt-thing{background:var(--kt-thing)}
+  .kt-item[data-kt=phenom]{border-left-color:var(--kt-phenom)}
+  .chip[data-kt=phenom],.kt-phenom{background:var(--kt-phenom)}
+  .abstract.hl .miss.kt-phenom{background:var(--kt-phenom)}
+  .kt-item[data-kt=func]{border-left-color:var(--kt-func)}
+  .chip[data-kt=func],.kt-func{background:var(--kt-func)}
+  .abstract.hl .miss.kt-func{background:var(--kt-func)}
+  .kt-item[data-kt=problem]{border-left-color:var(--kt-problem)}
+  .chip[data-kt=problem],.kt-problem{background:var(--kt-problem)}
+  .abstract.hl .miss.kt-problem{background:var(--kt-problem)}
+  .kt-item[data-kt=dv]{border-left-color:var(--kt-dv)}
+  .chip[data-kt=dv],.kt-dv{background:var(--kt-dv)}
+  .abstract.hl .miss.kt-dv{background:var(--kt-dv)}
+  .kt-item[data-kt=model]{border-left-color:var(--kt-model)}
+  .chip[data-kt=model],.kt-model{background:var(--kt-model)}
+  .abstract.hl .miss.kt-model{background:var(--kt-model)}
+  .kt-item[data-kt=manip]{border-left-color:var(--kt-manip)}
+  .chip[data-kt=manip],.kt-manip{background:var(--kt-manip)}
+  .abstract.hl .miss.kt-manip{background:var(--kt-manip)}
+  .kt-item[data-kt=assays]{border-left-color:var(--kt-assays)}
+  .chip[data-kt=assays],.kt-assays{background:var(--kt-assays)}
+  .abstract.hl .miss.kt-assays{background:var(--kt-assays)}
+  body[data-mode=clinical] .m-basic, body[data-mode=basic] .m-clinical{display:none!important}
+  .modebar{display:flex;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}
+  .modebar .lbl{font-size:13px;opacity:.9}
+  .seg{display:inline-flex;background:rgba(255,255,255,.15);border-radius:999px;padding:3px}
+  .seg button{border:0;background:transparent;color:#fff;border-radius:999px;padding:6px 16px;font-size:13.5px;font-weight:600}
+  .seg button.on{background:#fff;color:var(--accent)}
+  .res-row{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+  .res-row .rl{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+  .tip{font-size:13px;color:var(--muted);background:#faf9f6;border-left:3px solid var(--line);padding:8px 12px;margin:8px 0 0;border-radius:0 6px 6px 0}
+  .tip p{margin:0 0 6px}.tip p:last-child{margin:0}
+  .warn{font-size:12.5px;color:var(--miss);margin:4px 0 0 8px;display:none}
+  .warn.show{display:block}
+
+  /* Preview */
+  .preview{position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto}
+  .pv-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+  .pv-bar .spacer{flex:1}
+  .count{font-size:12.5px;color:var(--muted)}
+  .count b{color:var(--ink)}
+  .toggle{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer}
+  .abstract{font-family:Georgia,"Times New Roman",serif;font-size:15.5px;line-height:1.65}
+  .abstract p{margin:0 0 12px}
+  .abstract .hd{font-weight:700}
+  .abstract .miss{color:var(--ink);background:#e9e7e1;border-radius:3px;padding:0 4px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:12.5px;letter-spacing:.2px;box-shadow:inset 0 -1.5px 0 rgba(0,0,0,.25)}
+  .abstract.hl .miss.kt-disease{background:var(--kt-disease)}
+  .abstract.hl .miss.kt-outcome{background:var(--kt-outcome)}
+  .abstract.hl .miss.kt-exposure{background:var(--kt-exposure)}
+  .abstract.hl .miss.kt-sample{background:var(--kt-sample)}
+  .abstract.hl .miss.kt-inclusion{background:var(--kt-inclusion)}
+  .abstract.hl .miss.kt-exclusion{background:var(--kt-exclusion)}
+  .abstract.hl .miss.kt-parent{background:var(--kt-parent)}
+  .abstract:not(.hl) [class^="kt-"]{background:none}
+  .abstract.hl [class^="kt-"]{border-radius:3px;padding:0 2px}
+  .legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:11.5px}
+  .legend span{border-radius:4px;padding:1px 6px}
+  .status{font-size:12.5px;color:var(--muted);margin-top:8px}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:8px 16px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+  .toast.show{opacity:1}
+
+  @media (max-width:600px){.wrap{padding:14px 10px 40px}.card{padding:14px 12px}header{padding:16px 14px}.kt-grid,.sample-group{grid-template-columns:minmax(0,1fr)}}
+  @media print{
+    header,.kt-card,.editor,.pv-bar,.legend,.status,.toast{display:none!important}
+    body{background:#fff}
+    .main{display:block}
+    .card{border:0;padding:0}
+    .preview{position:static;max-height:none;overflow:visible}
+    .abstract [class^="kt-"],.abstract .miss{background:none!important;box-shadow:none!important}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Scientific Abstract Builder</h1>
+  <p>A "fill in the blank" approach to writing a scientific abstract. Define your key terms first; they flow automatically into every sentence below. Then fill in each sentence, choose which optional clauses to keep, and watch your abstract assemble <span class="pos-wide">on the right</span><span class="pos-narrow">at the bottom of the page</span>.</p>
+  <div class="modebar"><span class="lbl">Abstract type:</span>
+    <div class="seg" role="group" aria-label="Abstract type"><button type="button" data-mode-btn="clinical">Clinical science / epidemiology</button><button type="button" data-mode-btn="basic">Basic science</button></div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- ===================== KEY TERMS ===================== -->
+  <section class="card kt-card m-clinical">
+    <h2>Step 1 &middot; Define your key terms</h2>
+    <p class="intro">These terms are reused throughout the abstract. Change one here and it updates everywhere.</p>
+    <div class="toolbar-top">
+      <button type="button" class="btnExample" title="Fill every field with a made-up example">Load a made-up example</button>
+      <button type="button" class="btnReset">Clear this worksheet</button>
+    </div>
+    <div class="kt-grid" style="margin-top:12px">
+      <div class="kt-item" data-kt="disease">
+        <label for="kt_disease">DISEASE OR CONDITION</label>
+        <p class="help">The "umbrella" thing driving your research that your primary outcome is trying to approximate, e.g., coronary heart disease (CHD), heart failure (HF), chronic kidney disease (CKD).</p>
+        <input id="kt_disease" data-k="disease" placeholder="e.g., coronary heart disease (CHD)">
+      </div>
+      <div class="kt-item" data-kt="outcome">
+        <label for="kt_outcome">PRIMARY OUTCOME</label>
+        <p class="help">How you will approximate the disease or condition (or at least an event related to it), defined using a variable or variables in your database, e.g., incident CHD, incident HF hospitalization, end-stage renal disease.</p>
+        <input id="kt_outcome" data-k="outcome" placeholder="e.g., incident CHD">
+      </div>
+      <div class="kt-item" data-kt="exposure">
+        <label for="kt_exposure">EXPOSURE OF INTEREST</label>
+        <p class="help">The continuous, ordinal, nominal, or binary variable that will be the independent variable in your analysis: a biomarker (e.g., CRP), a co-existing condition (e.g., prevalent hypertension), a survey measure (e.g., depression by PHQ-2/9), or something else.</p>
+        <input id="kt_exposure" data-k="exposure" placeholder="e.g., C-reactive protein (CRP)">
+      </div>
+      <div class="kt-item" data-kt="parent">
+        <label for="kt_parent">PARENT STUDY / DATABASE</label>
+        <p class="help">The large existing study your dataset comes from. Used in two Methods sentences. Include "the" if it reads naturally (e.g., "the Framingham Heart Study").</p>
+        <input id="kt_parent" data-k="parent" placeholder="e.g., the Example Heart Study">
+      </div>
+      <div class="sample-group">
+        <p class="gh">Your <b>analytical sample</b> is a subset of the parent database, defined by inclusion and exclusion criteria.</p>
+        <div class="kt-item" data-kt="inclusion">
+          <label for="kt_inclusion">INCLUSION CRITERIA (very brief)</label>
+          <p class="help">Things that make it reasonable to include a participant, e.g., adults with follow-up data.</p>
+          <input id="kt_inclusion" data-k="inclusion" placeholder="e.g., follow-up data">
+        </div>
+        <div class="kt-item" data-kt="exclusion">
+          <label for="kt_exclusion">EXCLUSION CRITERIA (very brief)</label>
+          <p class="help">Things that make it inappropriate to include a participant, e.g., adults with prevalent CHD.</p>
+          <input id="kt_exclusion" data-k="exclusion" placeholder="e.g., prevalent CHD">
+        </div>
+        <div class="kt-item" data-kt="sample">
+          <label for="kt_sample">ANALYTICAL SAMPLE</label>
+          <p class="help">A very brief combination of the inclusion and exclusion criteria, e.g., adults without prevalent CHD.</p>
+          <input id="kt_sample" data-k="sample" placeholder="e.g., adults without prevalent CHD">
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="card kt-card m-basic">
+    <h2>Step 1 &middot; Define your key terms</h2>
+    <p class="intro">These terms are reused throughout the abstract. Change one here and it updates everywhere.</p>
+    <div class="toolbar-top">
+      <button type="button" class="btnExample" title="Fill every field with a made-up example">Load a made-up example</button>
+      <button type="button" class="btnReset">Clear this worksheet</button>
+    </div>
+    <div class="kt-grid" style="margin-top:12px">
+      <div class="kt-item" data-kt="thing">
+        <label for="kt_thing">BASIC/MOLECULAR THING OF INTEREST</label>
+        <p class="help">The specific, nitty-gritty thing you mechanistically study. Maybe it is a protein, ion, or channel.</p>
+        <input id="kt_thing" data-k="thing" placeholder="e.g., endothelial Kir2.1 channels">
+      </div>
+      <div class="kt-item" data-kt="phenom">
+        <label for="kt_phenom">BIOLOGICAL PHENOMENON</label>
+        <p class="help">The broad, perhaps conceptual, thing that your basic/molecular thing of interest plays some part in. Think 30,000-foot view: your protein of interest might relate to learning and memory; your channel might be important for functional hyperemia.</p>
+        <input id="kt_phenom" data-k="phenom" placeholder="e.g., functional hyperemia">
+      </div>
+      <div class="kt-item" data-kt="func">
+        <label for="kt_func">IMPORTANT GENERAL FUNCTION</label>
+        <p class="help">The tangible components of your conceptual biological phenomenon. For example, functional hyperemia&rsquo;s important general function may be described as delivering increased blood flow to an active area of tissue.</p>
+        <input id="kt_func" data-k="func" placeholder="e.g., delivering increased blood flow to active brain tissue">
+      </div>
+      <div class="kt-item" data-kt="problem">
+        <label for="kt_problem">PROBLEM</label>
+        <p class="help">A disruption or disease that prevents your important general function or biological phenomenon from doing its job (pathology vs. normal physiology). Because you are studying something new, this doesn&rsquo;t have to be a proven interaction. For example, various kinds of dementia are associated with deficits in functional hyperemia.</p>
+        <input id="kt_problem" data-k="problem" placeholder="e.g., dementia">
+      </div>
+      <div class="kt-item" data-kt="dv">
+        <label for="kt_dv">PROBLEM-SPECIFIC ROLE / DEPENDENT VARIABLE</label>
+        <p class="help">What you think deviates from normal physiology, relates your basic/molecular thing of interest to your problem, and what you will approximate as a dependent variable. For example, how your thing of interest affects smooth muscle relaxation in functional hyperemia and dementia.</p>
+        <input id="kt_dv" data-k="dv" placeholder="e.g., smooth muscle relaxation">
+      </div>
+      <div class="sample-group">
+        <p class="gh">Your <b>model/system</b> is what you use to manipulate or study your basic/molecular thing of interest. Your manipulations are your independent variable.</p>
+      <div class="kt-item" data-kt="model">
+        <label for="kt_model">MODEL/SYSTEM</label>
+        <p class="help">E.g., knocking out the gene for your protein of interest using Cre-Lox technology in mice, or targeting an ion channel with pharmacology in HeLa cells.</p>
+        <input id="kt_model" data-k="model" placeholder="e.g., mice">
+      </div>
+      <div class="kt-item" data-kt="manip">
+        <label for="kt_manip">INDEPENDENT VARIABLE</label>
+        <p class="help">The test and control manipulation related to your basic/molecular thing of interest (e.g., gene knockout or control; drug or vehicle).</p>
+        <input id="kt_manip" data-k="manip" placeholder="e.g., Kir2.1 knockout or littermate control">
+      </div>
+      </div>
+      <div class="kt-item" data-kt="assays">
+        <label for="kt_assays">TASKS/ASSAYS</label>
+        <p class="help">The readouts you are using and what they specifically measure, e.g., western immunoblots on heart tissue to quantify a protein&rsquo;s relative abundance, or electrophysiology in isolated mouse smooth muscle cells to measure an ion channel&rsquo;s activity.</p>
+        <input id="kt_assays" data-k="assays" placeholder="e.g., pressure myography of isolated arterioles">
+      </div>
+    </div>
+  </section>
+
+  <div class="main">
+    <!-- ===================== EDITOR ===================== -->
+    <div class="editor">
+     <div class="m-clinical">
+
+      <!-- BACKGROUND -->
+      <section class="card">
+        <h2>Step 2 &middot; Background</h2>
+
+        <div class="step" data-group="b1">
+          <div class="guide">Describe the disease or condition and its relevance to public health.</div>
+          <div class="stem"><span class="chip" data-kt="disease"></span> &hellip; <span class="rule">keep at least 1</span></div>
+          <div class="opt" data-opt="b1_1"><input type="checkbox" data-k="b1_1"><span class="tag">1 of 4</span><span class="body">affects <input class="fill" data-k="b1_prop" placeholder="proportion of the population, e.g., 1 in 5 US adults"></span></div>
+          <div class="opt" data-opt="b1_2"><input type="checkbox" data-k="b1_2"><span class="tag">2 of 4</span><span class="body">costs <input class="fill" data-k="b1_cost" placeholder="dollars, e.g., $200 billion"> per year</span></div>
+          <div class="opt" data-opt="b1_3"><input type="checkbox" data-k="b1_3"><span class="tag">3 of 4</span><span class="body">is the <input class="fill" data-k="b1_rank" placeholder="rank for death or another outcome, e.g., leading cause of death in the US"></span></div>
+          <div class="opt" data-opt="b1_4"><input type="checkbox" data-k="b1_4"><span class="tag">4 of 4</span><span class="body">adversely affects <input class="fill" data-k="b1_group" placeholder="high-risk group it affects"></span></div>
+          <div class="opt" data-opt="b1_o"><input type="checkbox" data-k="b1_o"><span class="tag">other</span><span class="body"><input class="fill" data-k="b1_other" placeholder="another association not provided here (continue the sentence)"></span></div>
+          <div class="warn" data-warn="b1">Keep at least one of these clauses.</div>
+        </div>
+
+        <div class="step" data-group="b2">
+          <div class="guide">Describe why the exposure of interest relates to the disease or condition.</div>
+          <div class="stem"><span class="chip" data-kt="exposure"></span> &hellip; <span class="rule">choose at least 1</span></div>
+          <div class="opt" data-opt="b2_1"><input type="checkbox" data-k="b2_1"><span class="tag">1 of 3</span><span class="body">is present at <input class="fill" data-k="b2_dir" list="dl-dir" placeholder="higher/lower"> levels among those with <span class="chip" data-kt="disease"></span></span></div>
+          <div class="opt" data-opt="b2_2"><input type="checkbox" data-k="b2_2"><span class="tag">2 of 3</span><span class="body">is associated with greater risk of <input class="fill" data-k="b2_bad" placeholder="bad outcome related to the disease or condition"></span></div>
+          <div class="opt" data-opt="b2_3"><input type="checkbox" data-k="b2_3"><span class="tag">3 of 3</span><span class="body">is known to affect risk of <input class="fill" data-k="b2_cond" placeholder="other condition"> related to <span class="chip" data-kt="disease"></span> <input class="fill" data-k="b2_way" placeholder="in some way, e.g., through endothelial dysfunction"></span></div>
+          <div class="opt" data-opt="b2_o"><input type="checkbox" data-k="b2_o"><span class="tag">other</span><span class="body"><input class="fill" data-k="b2_other" placeholder="another association not provided here (continue the sentence)"></span></div>
+          <div class="warn" data-warn="b2">Choose at least one of these clauses.</div>
+        </div>
+
+        <div class="step" data-group="g">
+          <div class="guide">Describe the gap in knowledge in the relationship between the exposure of interest and the disease or condition.</div>
+          <div class="stem">It is unclear if &hellip; <span class="rule">keep only 1</span></div>
+          <div class="opt" data-opt="g:1"><input type="radio" name="g" value="1"><span class="tag">1 of 3</span><span class="body"><input class="fill" data-k="g1_dir" list="dl-dir" placeholder="higher/lower"> levels of <span class="chip" data-kt="exposure"></span> relate to <span class="chip" data-kt="disease"></span> in <input class="fill" data-k="g1_design" list="dl-design" placeholder="cross-sectional/prospective"> data</span></div>
+          <div class="opt" data-opt="g:2"><input type="radio" name="g" value="2"><span class="tag">2 of 3</span><span class="body"><span class="chip" data-kt="exposure"></span> <input class="fill" data-k="g2_verb" list="dl-g2" placeholder="precedes development of / worsens outcomes related to"> <span class="chip" data-kt="disease"></span></span></div>
+          <div class="opt" data-opt="g:3"><input type="radio" name="g" value="3"><span class="tag">3 of 3</span><span class="body"><span class="chip" data-kt="exposure"></span> mediates excess burden of <span class="chip" data-kt="disease"></span> among <input class="fill" data-k="g3_group" placeholder="at-risk group"></span></div>
+          <div class="opt" data-opt="g:o"><input type="radio" name="g" value="o"><span class="tag">other</span><span class="body"><input class="fill" data-k="g_other" placeholder="another gap not provided here (continue the sentence)"></span></div>
+        </div>
+      </section>
+
+      <!-- OBJECTIVE -->
+      <section class="card">
+        <h2>Step 3 &middot; Objective and hypothesis</h2>
+        <div class="step">
+          <div class="line">We sought to <input class="fill" data-k="o_verb" list="dl-overb" placeholder="estimate / compare / tabulate"> risk of <span class="chip" data-kt="outcome"></span> among <span class="chip" data-kt="sample"></span> by <input class="fill" data-k="o_measure" list="dl-omeasure" placeholder="level / status"> of <span class="chip" data-kt="exposure"></span>.</div>
+          <div class="line" style="margin-top:6px">We hypothesized that <input class="fill" data-k="o_hyp" placeholder="your hypothesis" style="min-width:40ch"></div>
+        </div>
+      </section>
+
+      <!-- METHODS -->
+      <section class="card">
+        <h2>Step 4 &middot; Methods</h2>
+        <div class="step">
+          <div class="guide">Describe the parent study/database from which the analytical sample was derived.</div>
+          <div class="line"><span class="chip" data-kt="parent"></span> included <input class="fill" data-k="m_parentN" placeholder="number and brief eligibility of the PARENT study, e.g., 3,101 adults aged &ge;45 years"> enrolled at <input class="fill" data-k="m_sites" placeholder="enrollment sites, e.g., 12 hospitals"> <input class="fill" data-k="m_geo" placeholder="location, e.g., in New England"> between <input class="fill" data-k="m_dates" placeholder="dates, e.g., 2003 and 2007">.</div>
+        </div>
+        <div class="step">
+          <div class="guide">Describe the analytical sample using eligibility criteria (don't put the analytic-sample N here).</div>
+          <div class="line">This analysis included participants in <span class="chip" data-kt="parent"></span> with <span class="chip" data-kt="inclusion"></span> and no <span class="chip" data-kt="exclusion"></span>.</div>
+        </div>
+        <div class="step">
+          <div class="guide">Describe how the exposure of interest was quantified/measured.</div>
+          <div class="line"><span class="chip" data-kt="exposure"></span> was <input class="fill" data-k="m_verb" list="dl-mverb" placeholder="measured / surveyed / assessed"> using <input class="fill" data-k="m_tool" placeholder="tool, e.g., ELISAs, PHQ-2 surveys, billing data"> collected <input class="fill" data-k="m_timing" placeholder="timing, e.g., at baseline, in 2008">.</div>
+        </div>
+        <div class="step">
+          <div class="guide">Describe the analysis used.</div>
+          <div class="line"><input class="fill" data-k="m_method" list="dl-method" placeholder="method, e.g., Cox proportional hazards models"> estimated the <input class="fill" data-k="m_measure" list="dl-measure" placeholder="measure, e.g., hazard ratio (HR)"> of <span class="chip" data-kt="outcome"></span> by <input class="fill" data-k="m_quant" placeholder="quantification of exposure, e.g., each 1-SD higher level of CRP"> .</div>
+          <div class="opt" data-opt="m_sub" style="margin-top:6px"><input type="checkbox" data-k="m_sub"><span class="tag">optional</span><span class="body">We also examined associations by <input class="fill" data-k="m_subtext" placeholder="major subgroups only, e.g., sex and race"> .</span></div>
+          <div class="tip"><p>Only describe <i>major</i> subgroups of interest. A manuscript will typically go in depth on multiple subgroups, which you might not have space for in an abstract.</p></div>
+        </div>
+      </section>
+
+      <!-- RESULTS -->
+      <section class="card">
+        <h2>Step 5 &middot; Results</h2>
+        <div class="step">
+          <div class="guide">Brief descriptive statistics.</div>
+          <div class="line">Among the <input class="fill" data-k="r_n" placeholder="N in analytical sample (number only)"> participants in the analytical sample (mean [SD] age <input class="fill" data-k="r_age" placeholder="#"> [<input class="fill" data-k="r_sd" placeholder="SD">] years, <input class="fill" data-k="r_women" placeholder="#">% women, <input class="fill" data-k="r_racepct" placeholder="#">% <input class="fill" data-k="r_race" placeholder="race or ethnic group">)<span id="fuInline">, median follow-up was <input class="fill" data-k="r_fu" placeholder="duration, e.g., 10.2 years"></span>.</div>
+          <div class="opt" data-opt="r_fuon" style="margin-top:4px"><input type="checkbox" data-k="r_fuon"><span class="body" style="line-height:1.6">Include median follow-up (uncheck if cross-sectional)</span></div>
+        </div>
+        <div class="step">
+          <div class="guide">Primary outcome events. If you used a time-to-event analysis (e.g., Cox model), present events per 100, 1,000, or 10,000 person-years.</div>
+          <div class="opt" data-opt="r_ev:count"><input type="radio" name="r_ev" value="count"><span class="tag">count</span><span class="body">There were <input class="fill" data-k="r_events" placeholder="#"> (<input class="fill" data-k="r_pct" placeholder="%">%) <span class="chip" data-kt="outcome"></span> events.</span></div>
+          <div class="opt" data-opt="r_ev:rate"><input type="radio" name="r_ev" value="rate"><span class="tag">rate</span><span class="body">There were <input class="fill" data-k="r_events" placeholder="#"> <span class="chip" data-kt="outcome"></span> events (<input class="fill" data-k="r_rate" placeholder="rate"> per <input class="fill" data-k="r_per" list="dl-per" placeholder="1,000"> person-years).</span></div>
+        </div>
+        <div class="step">
+          <div class="guide">Primary outcome results.</div>
+          <textarea class="fill" data-k="r_main" placeholder="Describe the results of your model (OR, RR, HR, etc.) overall and by any major subgroups described above."></textarea>
+          <div class="tip"><p>If you are including a table with these data, you might avoid presenting the raw data in the text to minimize redundancy. Instead, highlight general observations, e.g., "Incident CHD events were higher by quartile of CRP."</p></div>
+        </div>
+      </section>
+
+      <!-- CONCLUSIONS -->
+      <section class="card">
+        <h2>Step 6 &middot; Conclusions</h2>
+        <div class="step">
+          <div class="guide">Super brief summary. Avoid causal terms like "increased" and "decreased" unless this was an RCT and the exposure of interest was randomized.</div>
+          <div class="line">Among <span class="chip" data-kt="sample"></span>, <input class="fill" data-k="c_dir" list="dl-cdir" placeholder="higher levels of / lower levels of"> <span class="chip" data-kt="exposure"></span> <input class="fill" data-k="c_was" list="dl-was" placeholder="was / was not / were / were not"> associated with <input class="fill" data-k="c_risk" list="dl-risk" placeholder="greater / lower"> risk of <span class="chip" data-kt="outcome"></span>.</div>
+        </div>
+        <div class="step">
+          <div class="guide">The hardest sentence to write: what's the interpretation or next step based on these findings?</div>
+          <textarea class="fill" data-k="c_interp" placeholder="Your interpretation or next step."></textarea>
+          <div class="tip">
+            <p>This sentence varies with the context of the study and your results. Avoid "more research is needed"; it's clich&eacute;.</p>
+            <p><b>Found an association between a biomarker and an outcome?</b> You might comment on possible biological processes, e.g., "Inflammation might represent a modifiable pathway among those at risk for myocardial infarction."</p>
+            <p><b>Didn't observe an association that has been described in other populations?</b> You might comment on differences in the subgroup, e.g., "The lack of observed association between depression and incident hypertension in this population of Black US adults might indicate complexities of mood disorder and other sociodemographic factors in this high-risk population."</p>
+          </div>
+        </div>
+      </section>
+     </div>
+     <div class="m-basic">
+      <section class="card">
+        <h2>Step 2 &middot; Introduction</h2>
+        <div class="step">
+          <div class="guide">Describe the 30,000-foot view background of the biological phenomenon of interest.</div>
+          <div class="line"><span class="chip" data-kt="phenom"></span> <input class="fill" data-k="x_i_link1" list="dl-blink1" placeholder="causes / is needed for"> <span class="chip" data-kt="func"></span>.</div>
+        </div>
+        <div class="step">
+          <div class="guide">Describe the knowledge gap.</div>
+          <div class="line">However, <span class="chip" data-kt="phenom"></span> <input class="fill" data-k="x_i_link2" list="dl-blink2" placeholder="can lead to / is associated with"> <span class="chip" data-kt="problem"></span>, impairing <span class="chip" data-kt="func"></span>.</div>
+          <div class="line" style="margin-top:6px"><span class="chip" data-kt="thing"></span> <input class="fill" data-k="x_i_rel" placeholder="describe how it relates, e.g., mediates dilation during"> <span class="chip" data-kt="phenom"></span>.</div>
+          <div class="line" style="margin-top:6px">However, the mechanisms linking <span class="chip" data-kt="thing"></span> to <span class="chip" data-kt="problem"></span> remain unclear.</div>
+          <div class="tip"><p>You can name a specific disease as your problem here.</p></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Step 3 &middot; Objective and hypothesis</h2>
+        <div class="step">
+          <div class="guide">Set the precedent for what you want to study and what you expect to find.</div>
+          <div class="line">Because <span class="chip" data-kt="thing"></span> <input class="fill" data-k="x_o_link" list="dl-blink2" placeholder="can lead to / is associated with"> <span class="chip" data-kt="dv"></span>, we sought to study its role in <span class="chip" data-kt="problem"></span> impairing <span class="chip" data-kt="func"></span>.</div>
+          <div class="line" style="margin-top:6px">We hypothesized that <input class="fill" data-k="x_o_hyp" placeholder="your hypothesis" style="min-width:40ch"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Step 4 &middot; Methods</h2>
+        <div class="step">
+          <div class="guide">Describe the model and controls used.</div>
+          <div class="line">Here, we used <span class="chip" data-kt="model"></span> <input class="fill" data-k="x_m_link" list="dl-mlink" placeholder="treated with"> <span class="chip" data-kt="manip"></span> in <input class="fill" data-k="x_m_chars" placeholder="model characteristics, e.g., N, sex, and age per group">.</div>
+        </div>
+        <div class="step">
+          <div class="guide">Describe the assays used and what they test.</div>
+          <div class="line">We tested <span class="chip" data-kt="dv"></span> using <span class="chip" data-kt="assays"></span>.</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Step 5 &middot; Results</h2>
+        <div class="step">
+          <div class="guide">Repeat this structure to match the number of key results.</div>
+          <div class="res-row" data-res="1">
+            <div class="rl">Key result 1</div>
+            <div class="line">We found that <span class="chip" data-kt="dv"></span> was <input class="fill" data-k="x_r1_dir" list="dl-bdir" placeholder="direction of change, e.g., increased"> <input class="fill" data-k="x_r1_meas" placeholder="measure of association and variability, e.g., by a mean (SD) of 10 (2) BPM"> in <span class="chip" data-kt="model"></span> <input class="fill" data-k="x_r1_p" placeholder="P-value if applicable, e.g., (P&lt;0.01)">.</div>
+          </div>
+          <div class="res-row" data-res="2">
+            <div class="rl">Key result 2</div>
+            <div class="line">We found that <span class="chip" data-kt="dv"></span> was <input class="fill" data-k="x_r2_dir" list="dl-bdir" placeholder="direction of change, e.g., increased"> <input class="fill" data-k="x_r2_meas" placeholder="measure of association and variability, e.g., by a mean (SD) of 10 (2) BPM"> in <span class="chip" data-kt="model"></span> <input class="fill" data-k="x_r2_p" placeholder="P-value if applicable, e.g., (P&lt;0.01)">.</div>
+          </div>
+          <div class="res-row" data-res="3">
+            <div class="rl">Key result 3</div>
+            <div class="line">We found that <span class="chip" data-kt="dv"></span> was <input class="fill" data-k="x_r3_dir" list="dl-bdir" placeholder="direction of change, e.g., increased"> <input class="fill" data-k="x_r3_meas" placeholder="measure of association and variability, e.g., by a mean (SD) of 10 (2) BPM"> in <span class="chip" data-kt="model"></span> <input class="fill" data-k="x_r3_p" placeholder="P-value if applicable, e.g., (P&lt;0.01)">.</div>
+          </div>
+          <div class="res-row" data-res="4">
+            <div class="rl">Key result 4</div>
+            <div class="line">We found that <span class="chip" data-kt="dv"></span> was <input class="fill" data-k="x_r4_dir" list="dl-bdir" placeholder="direction of change, e.g., increased"> <input class="fill" data-k="x_r4_meas" placeholder="measure of association and variability, e.g., by a mean (SD) of 10 (2) BPM"> in <span class="chip" data-kt="model"></span> <input class="fill" data-k="x_r4_p" placeholder="P-value if applicable, e.g., (P&lt;0.01)">.</div>
+          </div>
+          <div class="res-row" data-res="5">
+            <div class="rl">Key result 5</div>
+            <div class="line">We found that <span class="chip" data-kt="dv"></span> was <input class="fill" data-k="x_r5_dir" list="dl-bdir" placeholder="direction of change, e.g., increased"> <input class="fill" data-k="x_r5_meas" placeholder="measure of association and variability, e.g., by a mean (SD) of 10 (2) BPM"> in <span class="chip" data-kt="model"></span> <input class="fill" data-k="x_r5_p" placeholder="P-value if applicable, e.g., (P&lt;0.01)">.</div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:4px"><button type="button" id="resAdd">+ Add another result</button><button type="button" id="resDel">&minus; Remove last result</button></div>
+          <div class="tip"><p>Example: "increase in mean (SD) heart rate of 10 (2) BPM in model A vs. B (P&lt;0.01)". If the P-value blank is left empty, it is simply left out.</p></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Step 6 &middot; Conclusions</h2>
+        <div class="step">
+          <div class="guide">Specific implications.</div>
+          <div class="line">Together, our data identify that <span class="chip" data-kt="thing"></span> <input class="fill" data-k="x_c_find" placeholder="overall finding related to normal or abnormal function of"> <span class="chip" data-kt="func"></span>.</div>
+        </div>
+        <div class="step">
+          <div class="guide">Dial it back to a 30,000-foot view perspective.</div>
+          <div class="line">This result implicates <input class="fill" data-k="x_c_big" placeholder="overall finding, e.g., impaired"> <span class="chip" data-kt="phenom"></span> in <span class="chip" data-kt="func"></span>.</div>
+        </div>
+      </section>
+     </div>
+    </div>
+
+    <!-- ===================== PREVIEW ===================== -->
+    <aside class="card preview">
+      <h2>Your abstract</h2>
+      <div class="pv-bar">
+        <button type="button" class="primary" id="btnCopy">Copy text</button>
+        <button type="button" id="btnTxt">Download .txt</button>
+        <button type="button" id="btnPrint">Print</button>
+        <span class="spacer"></span>
+        <label class="toggle"><input type="checkbox" id="hlToggle" checked> Highlight key terms</label>
+      </div>
+      <div class="count"><b id="wc">0</b> words (body text, excluding headings) &middot; <span id="missN"></span></div>
+      <div class="abstract hl" id="abstract" style="margin-top:12px"></div>
+      <div class="legend" id="legend"></div>
+      <div class="status" id="saveStatus"></div>
+    </aside>
+  </div>
+</div>
+
+<datalist id="dl-dir"><option value="higher"><option value="lower"></datalist>
+<datalist id="dl-design"><option value="cross-sectional"><option value="prospective"></datalist>
+<datalist id="dl-g2"><option value="precedes development of"><option value="worsens outcomes related to"></datalist>
+<datalist id="dl-overb"><option value="estimate"><option value="compare"><option value="tabulate"></datalist>
+<datalist id="dl-omeasure"><option value="level"><option value="status"><option value="category"><option value="quartile"></datalist>
+<datalist id="dl-mverb"><option value="measured"><option value="surveyed"><option value="assessed"><option value="ascertained"></datalist>
+<datalist id="dl-method"><option value="Logistic regression"><option value="Modified Poisson regression"><option value="Negative binomial regression"><option value="Cox proportional hazards models"><option value="Linear regression"></datalist>
+<datalist id="dl-measure"><option value="odds ratio (OR)"><option value="risk ratio (RR)"><option value="hazard ratio (HR)"><option value="incidence rate ratio (IRR)"><option value="mean difference"></datalist>
+<datalist id="dl-per"><option value="100"><option value="1,000"><option value="10,000"></datalist>
+<datalist id="dl-cdir"><option value="higher levels of"><option value="lower levels of"><option value="the presence of"></datalist>
+<datalist id="dl-was"><option value="was"><option value="was not"><option value="were"><option value="were not"></datalist>
+<datalist id="dl-risk"><option value="greater"><option value="lower"></datalist>
+
+<datalist id="dl-blink1"><option value="causes"><option value="is needed for"><option value="supports"></datalist>
+<datalist id="dl-blink2"><option value="can lead to"><option value="is associated with"></datalist>
+<datalist id="dl-mlink"><option value="treated with"><option value="with"><option value="receiving"></datalist>
+<datalist id="dl-bdir"><option value="increased"><option value="decreased"><option value="unchanged"></datalist>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  var STORE = "abstract-builder-v2";
+  var KT_LABEL = {disease:"DISEASE OR CONDITION",outcome:"PRIMARY OUTCOME",exposure:"EXPOSURE OF INTEREST",sample:"ANALYTICAL SAMPLE",inclusion:"INCLUSION CRITERIA",exclusion:"EXCLUSION CRITERIA",parent:"PARENT STUDY",
+    thing:"BASIC/MOLECULAR THING OF INTEREST",phenom:"BIOLOGICAL PHENOMENON",func:"IMPORTANT GENERAL FUNCTION",problem:"PROBLEM",dv:"PROBLEM-SPECIFIC ROLE/DEPENDENT VARIABLE",model:"MODEL/SYSTEM",manip:"TEST AND CONTROL MANIPULATION",assays:"TASKS/ASSAYS"};
+  var LEGEND = {
+    clinical:[["disease","Disease/condition"],["outcome","Primary outcome"],["exposure","Exposure"],["sample","Analytical sample"],["inclusion","Inclusion"],["exclusion","Exclusion"],["parent","Parent study"]],
+    basic:[["thing","Basic/molecular thing"],["phenom","Biological phenomenon"],["func","General function"],["problem","Problem"],["dv","Role/dependent variable"],["model","Model/system"],["manip","Manipulation"],["assays","Tasks/assays"]]
+  };
+  var DEFAULTS = {mode:"clinical",b1_1:true,b2_1:true,g:"1",r_fuon:true,r_ev:"count",x_rn:1,x_m_link:"treated with"};
+
+  var state = {};
+  function resetState(){ state = {}; for (var k in DEFAULTS) state[k]=DEFAULTS[k]; }
+  resetState();
+  try { var saved = JSON.parse(localStorage.getItem(STORE)||"null"); if (saved) for (var k in saved) state[k]=saved[k]; } catch(e){}
+
+  function $(s,r){return (r||document).querySelector(s)}
+  function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))}
+  function v(k){ var x = state[k]; return (typeof x==="string") ? x.trim() : ""; }
+  function esc(s){return s.replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+
+  /* ---------- segment model ---------- */
+  function T(s){return {t:s}}
+  function F(k,ph){return {k:k,ph:ph}}
+  function K(name){return {kt:name}}
+
+  function capFirst(s){
+    var first = s.split(/\s/)[0].replace(/[.,;:]+$/,"");
+    var ok = /^[a-z]+$/.test(first) || (/^[a-z]+(-[a-z]+)+$/.test(first) && first.split("-")[0].length>=2);
+    return ok ? s.charAt(0).toUpperCase()+s.slice(1) : s;
+  }
+  function segText(seg){
+    if (seg.t!==undefined) return {s:seg.t, miss:false};
+    if (seg.kt){ var x=v(seg.kt); return x?{s:x,miss:false,kt:seg.kt}:{s:"["+KT_LABEL[seg.kt]+"]",miss:true,kt:seg.kt}; }
+    var y=v(seg.k); return y?{s:y,miss:false}:{s:"["+seg.ph+"]",miss:true};
+  }
+  // render a sentence (array of segments) -> {html,text,missing}
+  function sentence(segs){
+    var html="",text="",missing=0,capDone=false;
+    segs.forEach(function(seg){
+      var r=segText(seg); var s=r.s;
+      if (!capDone && s.length){ if(!r.miss) s=capFirst(s); capDone=true; }
+      if (r.miss) missing++;
+      text+=s;
+      if (r.miss) html+='<span class="miss'+(r.kt?' kt-'+r.kt:'')+'">'+esc(s)+'</span>';
+      else if (r.kt) html+='<span class="kt-'+r.kt+'">'+esc(s)+'</span>';
+      else html+=esc(s);
+    });
+    return {html:html,text:text,missing:missing};
+  }
+  function joinClauses(list){
+    var out=[];
+    list.forEach(function(c,i){
+      if (i>0){ if (list.length===2) out.push(T(" and ")); else out.push(T(i===list.length-1?", and ":", ")); }
+      out=out.concat(c);
+    });
+    return out;
+  }
+  function endP(k){ var x=v(k); return (x && !/[.!?]["')\]]?$/.test(x)) ? [T(".")] : []; }
+  function endsWithEvents(){ return /\bevents?$/i.test(v("outcome")); }
+
+  /* ---------- abstract assembly ---------- */
+  function buildClinical(){
+    var secs=[];
+
+    // Background
+    var b=[], c1=[];
+    if (state.b1_1) c1.push([T("affects "),F("b1_prop","proportion of the population")]);
+    if (state.b1_2) c1.push([T("costs "),F("b1_cost","dollars"),T(" per year")]);
+    if (state.b1_3) c1.push([T("is the "),F("b1_rank","rank for death or another outcome")]);
+    if (state.b1_4) c1.push([T("adversely affects "),F("b1_group","high-risk group")]);
+    if (state.b1_o) c1.push([F("b1_other","other association")]);
+    if (c1.length) b.push(sentence([K("disease"),T(" ")].concat(joinClauses(c1)).concat([T(".")])));
+    var c2=[];
+    if (state.b2_1) c2.push([T("is present at "),F("b2_dir","higher/lower"),T(" levels among those with "),K("disease")]);
+    if (state.b2_2) c2.push([T("is associated with greater risk of "),F("b2_bad","bad outcome related to the disease")]);
+    if (state.b2_3) c2.push([T("is known to affect risk of "),F("b2_cond","other condition"),T(" related to "),K("disease")].concat(v("b2_way")?[T(" "),F("b2_way","")]:[]));
+    if (state.b2_o) c2.push([F("b2_other","other association")]);
+    if (c2.length) b.push(sentence([K("exposure"),T(" ")].concat(joinClauses(c2)).concat([T(".")])));
+    var g=state.g, gs=null;
+    if (g==="1") gs=[F("g1_dir","higher/lower"),T(" levels of "),K("exposure"),T(" relate to "),K("disease"),T(" in "),F("g1_design","cross-sectional/prospective"),T(" data")];
+    if (g==="2") gs=[K("exposure"),T(" "),F("g2_verb","precedes development of/worsens outcomes related to"),T(" "),K("disease")];
+    if (g==="3") gs=[K("exposure"),T(" mediates excess burden of "),K("disease"),T(" among "),F("g3_group","at-risk group")];
+    if (g==="o") gs=[F("g_other","knowledge gap")];
+    if (gs){ var gk=sentence([T("It is unclear if ")].concat(gs).concat([T(".")])); b.push(gk); }
+    secs.push({h:"Background",s:b});
+
+    // Objective
+    secs.push({h:"Objective and Hypothesis",s:[
+      sentence([T("We sought to "),F("o_verb","estimate/compare/tabulate"),T(" risk of "),K("outcome"),T(" among "),K("sample"),T(" by "),F("o_measure","level/status"),T(" of "),K("exposure"),T(".")]),
+      sentence([T("We hypothesized that "),F("o_hyp","hypothesis"),T(".")])
+    ]});
+
+    // Methods
+    var m=[
+      sentence([K("parent"),T(" included "),F("m_parentN","N and eligibility of parent study"),T(" enrolled at "),F("m_sites","enrollment sites")].concat(v("m_geo")?[T(" "),F("m_geo","")]:[T(" "),F("m_geo","geographic location")]).concat([T(" between "),F("m_dates","dates of enrollment"),T(".")])),
+      sentence([T("This analysis included participants in "),K("parent"),T(" with "),K("inclusion"),T(" and no "),K("exclusion"),T(".")]),
+      sentence([K("exposure"),T(" was "),F("m_verb","measured/surveyed/assessed"),T(" using "),F("m_tool","measurement tool"),T(" collected "),F("m_timing","timing of assessment"),T(".")]),
+      sentence([F("m_method","method"),T(" estimated the "),F("m_measure","OR/RR/HR"),T(" of "),K("outcome"),T(" by "),F("m_quant","quantification of exposure"),T(".")])
+    ];
+    if (state.m_sub) m.push(sentence([T("We also examined associations by "),F("m_subtext","major subgroups"),T(".")]));
+    secs.push({h:"Methods",s:m});
+
+    // Results
+    var demo=[T(" participants in the analytical sample (mean [SD] age "),F("r_age","#"),T(" ["),F("r_sd","SD"),T("] years, "),F("r_women","#"),T("% women, "),F("r_racepct","#"),T("% "),F("r_race","race or ethnic group"),T(")")];
+    var r=[];
+    if (state.r_fuon) r.push(sentence([T("Among the "),F("r_n","N")].concat(demo).concat([T(", median follow-up was "),F("r_fu","duration"),T(".")])));
+    else r.push(sentence([T("The analytical sample included "),F("r_n","N")].concat(demo).concat([T(".")])));
+    var ev = endsWithEvents() ? [] : [T(" events")];
+    if (state.r_ev==="rate") r.push(sentence([T("There were "),F("r_events","#"),T(" "),K("outcome")].concat(ev).concat([T(" ("),F("r_rate","rate"),T(" per "),F("r_per","1,000"),T(" person-years).")])));
+    else r.push(sentence([T("There were "),F("r_events","#"),T(" ("),F("r_pct","%"),T("%) "),K("outcome")].concat(ev).concat([T(".")])));
+    r.push(sentence([F("r_main","primary outcome results")].concat(endP("r_main"))));
+    secs.push({h:"Results",s:r});
+
+    // Conclusions
+    secs.push({h:"Conclusions",s:[
+      sentence([T("Among "),K("sample"),T(", "),F("c_dir","higher/lower levels of"),T(" "),K("exposure"),T(" "),F("c_was","was/was not"),T(" associated with "),F("c_risk","greater/lower"),T(" risk of "),K("outcome"),T(".")]),
+      sentence([F("c_interp","interpretation or next steps")].concat(endP("c_interp")))
+    ]});
+    return secs;
+  }
+
+  function buildBasic(){
+    var secs=[];
+    secs.push({h:"Introduction",s:[
+      sentence([K("phenom"),T(" "),F("x_i_link1","causes/is needed for"),T(" "),K("func"),T(".")]),
+      sentence([T("However, "),K("phenom"),T(" "),F("x_i_link2","can lead to/is associated with"),T(" "),K("problem"),T(", impairing "),K("func"),T(".")]),
+      sentence([K("thing"),T(" "),F("x_i_rel","how it relates to"),T(" "),K("phenom"),T(".")]),
+      sentence([T("However, the mechanisms linking "),K("thing"),T(" to "),K("problem"),T(" remain unclear.")])
+    ]});
+    secs.push({h:"Objective and Hypothesis",s:[
+      sentence([T("Because "),K("thing"),T(" "),F("x_o_link","can lead to/is associated with"),T(" "),K("dv"),T(", we sought to study its role in "),K("problem"),T(" impairing "),K("func"),T(".")]),
+      sentence([T("We hypothesized that "),F("x_o_hyp","hypothesis"),T(".")])
+    ]});
+    secs.push({h:"Methods",s:[
+      sentence([T("Here, we used "),K("model"),T(" "),F("x_m_link","treated with"),T(" "),K("manip"),T(" in "),F("x_m_chars","model characteristics"),T(".")]),
+      sentence([T("We tested "),K("dv"),T(" using "),K("assays"),T(".")])
+    ]});
+    var r=[], n=resCount();
+    for (var i=1;i<=n;i++){
+      var seg=[T("We found that "),K("dv"),T(" was "),F("x_r"+i+"_dir","direction of change"),T(" "),F("x_r"+i+"_meas","measure of association and variability"),T(" in "),K("model")];
+      if (v("x_r"+i+"_p")) seg.push(T(" "),F("x_r"+i+"_p",""));
+      seg.push(T("."));
+      r.push(sentence(seg));
+    }
+    secs.push({h:"Results",s:r});
+    secs.push({h:"Conclusions",s:[
+      sentence([T("Together, our data identify that "),K("thing"),T(" "),F("x_c_find","overall finding related to normal or abnormal function of"),T(" "),K("func"),T(".")]),
+      sentence([T("This result implicates "),F("x_c_big","overall finding"),T(" "),K("phenom"),T(" in "),K("func"),T(".")])
+    ]});
+    return secs;
+  }
+  function resCount(){ var n=parseInt(state.x_rn,10); return (n>=1&&n<=5)?n:1; }
+  function build(){ return state.mode==="basic" ? buildBasic() : buildClinical(); }
+
+  function tidy(t){ return t.replace(/\.\./g,".").replace(/\s+([.,;)])/g,"$1").replace(/ {2,}/g," "); }
+
+  function render(){
+    var secs=build(), html="", text="", missing=0, words=0;
+    secs.forEach(function(sec){
+      var bodyH=sec.s.map(function(x){return tidy(x.html)}).join(" ");
+      var bodyT=tidy(sec.s.map(function(x){return x.text}).join(" "));
+      sec.s.forEach(function(x){missing+=x.missing});
+      html+='<p><span class="hd">'+sec.h+':</span> '+bodyH+'</p>';
+      text+=sec.h+": "+bodyT+"\n\n";
+      words+=bodyT.split(/\s+/).filter(Boolean).length;
+    });
+    $("#abstract").innerHTML=html;
+    $("#wc").textContent=words;
+    $("#missN").textContent = missing ? missing+" blank"+(missing===1?"":"s")+" left to fill" : "all blanks filled";
+    window.__abstractText=text.trim();
+  }
+
+  /* ---------- editor sync ---------- */
+  function sizeInput(el){
+    if (el.tagName!=="INPUT"||!el.classList.contains("fill")) return;
+    var n=Math.max(el.value ? el.value.length : (el.placeholder||"").length, 4);
+    el.style.width=(n+2)+"ch";
+  }
+  function updateChips(){
+    $$(".chip[data-kt]").forEach(function(ch){
+      var k=ch.getAttribute("data-kt"), x=v(k);
+      ch.textContent = x || KT_LABEL[k];
+      ch.classList.toggle("empty",!x);
+    });
+  }
+  function updateOpts(){
+    $$(".opt[data-opt]").forEach(function(o){
+      var key=o.getAttribute("data-opt"), on;
+      if (key.indexOf(":")>-1){ var p=key.split(":"); on = state[p[0]]===p[1]; }
+      else on=!!state[key];
+      o.classList.toggle("off",!on);
+    });
+    $("#fuInline").style.display = state.r_fuon ? "" : "none";
+    var n=resCount();
+    $$(".res-row").forEach(function(row){ row.style.display = (+row.getAttribute("data-res")<=n) ? "" : "none"; });
+    $("#resAdd").disabled = n>=5; $("#resDel").disabled = n<=1;
+    document.body.setAttribute("data-mode", state.mode==="basic"?"basic":"clinical");
+    $$("[data-mode-btn]").forEach(function(b){ var on=b.getAttribute("data-mode-btn")===document.body.getAttribute("data-mode"); b.classList.toggle("on",on); b.setAttribute("aria-pressed",on?"true":"false"); });
+    $("#legend").innerHTML = LEGEND[document.body.getAttribute("data-mode")].map(function(x){return '<span class="kt-'+x[0]+'">'+x[1]+'</span>'}).join("")+'<span style="background:#e9e7e1;box-shadow:inset 0 -1.5px 0 rgba(0,0,0,.25)">Other blank to fill</span>';
+    var w1=!(state.b1_1||state.b1_2||state.b1_3||state.b1_4||state.b1_o);
+    var w2=!(state.b2_1||state.b2_2||state.b2_3||state.b2_o);
+    $('[data-warn="b1"]').classList.toggle("show",w1);
+    $('[data-warn="b2"]').classList.toggle("show",w2);
+  }
+  function loadUI(){
+    $$("[data-k]").forEach(function(el){
+      var k=el.getAttribute("data-k");
+      if (el.type==="checkbox") el.checked=!!state[k];
+      else { el.value=state[k]||""; sizeInput(el); }
+    });
+    $$('input[type=radio]').forEach(function(el){ el.checked = state[el.name]===el.value; });
+    refresh();
+  }
+  var saveT;
+  function save(){
+    clearTimeout(saveT);
+    saveT=setTimeout(function(){
+      try{ localStorage.setItem(STORE,JSON.stringify(state)); $("#saveStatus").textContent="Saved in this browser ✓"; }
+      catch(e){ $("#saveStatus").textContent="Autosave unavailable here; use Copy or Download to keep your work."; }
+    },300);
+  }
+  function flush(){ clearTimeout(saveT); try{ localStorage.setItem(STORE,JSON.stringify(state)); }catch(e){} }
+  window.addEventListener("pagehide",flush); window.addEventListener("beforeunload",flush);
+  function refresh(){ updateChips(); updateOpts(); render(); }
+
+  document.addEventListener("input",function(e){
+    var el=e.target, k=el.getAttribute&&el.getAttribute("data-k");
+    if (el.type==="radio"){ state[el.name]=el.value; refresh(); save(); return; }
+    if (!k) return;
+    if (el.type==="checkbox") state[k]=el.checked;
+    else {
+      state[k]=el.value; sizeInput(el);
+      // mirror duplicate fields (e.g., r_events appears twice)
+      $$('[data-k="'+k+'"]').forEach(function(o){ if(o!==el){o.value=el.value;sizeInput(o);} });
+      // typing into an option's blank selects that option
+      var opt=el.closest(".opt[data-opt]");
+      if (opt && el.value.trim()){
+        var key=opt.getAttribute("data-opt");
+        if (key.indexOf(":")>-1){ var p=key.split(":"); state[p[0]]=p[1]; $$('input[name="'+p[0]+'"]').forEach(function(r){r.checked=r.value===p[1]}); }
+        else if(!state[key]){ state[key]=true; var cb=opt.querySelector('input[type=checkbox]'); if(cb) cb.checked=true; }
+      }
+    }
+    refresh(); save();
+  });
+  document.addEventListener("change",function(e){ if(e.target.type==="radio"||e.target.type==="checkbox"){ var ev=new Event("input",{bubbles:true}); e.target.dispatchEvent(ev);} });
+
+  /* ---------- toolbar ---------- */
+  function toast(msg){ var t=$("#toast"); t.textContent=msg; t.classList.add("show"); setTimeout(function(){t.classList.remove("show")},1600); }
+  $("#btnCopy").addEventListener("click",function(){
+    var txt=window.__abstractText||"";
+    function fallback(){ var ta=document.createElement("textarea"); ta.value=txt; document.body.appendChild(ta); ta.select(); try{document.execCommand("copy");toast("Abstract copied");}catch(e){toast("Copy failed; select the text manually");} document.body.removeChild(ta); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function(){toast("Abstract copied")},fallback); else fallback();
+  });
+  $("#btnTxt").addEventListener("click",function(){
+    var blob=new Blob([window.__abstractText||""],{type:"text/plain"}), a=document.createElement("a");
+    a.href=URL.createObjectURL(blob); a.download=(state.mode==="basic"?"basic_science":"clinical")+"_abstract.txt"; document.body.appendChild(a); a.click(); setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
+  });
+  $("#btnPrint").addEventListener("click",function(){ window.print(); });
+  $("#hlToggle").addEventListener("change",function(e){ e.stopPropagation(); $("#abstract").classList.toggle("hl",this.checked); });
+  $$(".btnReset").forEach(function(btn){ btn.addEventListener("click",function(){
+    if (!confirmReset(btn)) return;
+    clearMode(state.mode==="basic"?"basic":"clinical");
+    loadUI(); save(); toast("Worksheet cleared");
+  }); });
+  function clearMode(mode){
+    $$(".m-"+mode+" [data-k]").forEach(function(el){ delete state[el.getAttribute("data-k")]; });
+    $$(".m-"+mode+" input[type=radio]").forEach(function(el){ delete state[el.name]; });
+    for (var k in DEFAULTS) if (state[k]===undefined) state[k]=DEFAULTS[k];
+    if (mode==="basic"){ state.x_rn=1; state.x_m_link=DEFAULTS.x_m_link; }
+  }
+  var resetArmed=false, resetTimer;
+  function confirmReset(b){ // two-click confirm without a browser dialog
+    if (resetArmed){ resetArmed=false; b.textContent="Clear this worksheet"; clearTimeout(resetTimer); return true; }
+    resetArmed=true; b.textContent="Click again to confirm"; resetTimer=setTimeout(function(){resetArmed=false;b.textContent="Clear this worksheet";},3000); return false;
+  }
+  var EX_BASIC = {
+      thing:"the endothelial Kir2.1 channel", phenom:"functional hyperemia", func:"the delivery of increased blood flow to active brain tissue",
+      problem:"cerebral small vessel disease", dv:"capillary-to-arteriole dilatory signaling", model:"male and female mice",
+      manip:"endothelial-specific Kir2.1 knockout or littermate controls", assays:"two-photon imaging of arteriolar diameter during whisker stimulation",
+      x_i_link1:"is needed for", x_i_link2:"is impaired in", x_i_rel:"is required for rapid upstream dilation during",
+      x_o_link:"is linked to", x_o_hyp:"loss of endothelial Kir2.1 would blunt capillary-to-arteriole dilatory signaling",
+      x_m_link:"with", x_m_chars:"groups of 8 mice per genotype (4 female, 4 male) aged 3 to 4 months",
+      x_rn:2, x_r1_dir:"decreased", x_r1_meas:"by a mean (SD) of 42% (9%) in peak arteriolar dilation", x_r1_p:"(P<0.01)",
+      x_r2_dir:"unchanged", x_r2_meas:"after direct stimulation of arteriolar smooth muscle", x_r2_p:"(P=0.61)",
+      x_c_find:"is essential for", x_c_big:"impaired"
+  };
+  $$(".btnExample").forEach(function(btn){ btn.addEventListener("click",function(){
+    clearMode(state.mode==="basic"?"basic":"clinical");
+    if (state.mode==="basic"){ for (var k in EX_BASIC) state[k]=EX_BASIC[k]; loadUI(); save(); toast("Made-up example loaded (all numbers are fictional)"); return; }
+    var mode=state.mode, keep={}; for (var k2 in state) keep[k2]=state[k2];
+    var ex = {
+      disease:"coronary heart disease (CHD)", outcome:"incident CHD", exposure:"high-sensitivity C-reactive protein (hsCRP)",
+      parent:"the Example Heart Study", inclusion:"follow-up data", exclusion:"prevalent CHD", sample:"adults without prevalent CHD",
+      b1_1:true,b1_prop:"approximately 1 in 15 US adults",b1_2:false,b1_3:true,b1_rank:"leading cause of death in the United States",
+      b2_1:false,b2_2:true,b2_bad:"recurrent cardiovascular events",b2_3:false,
+      g:"2",g2_verb:"precedes development of",
+      o_verb:"estimate",o_measure:"level",o_hyp:"higher hsCRP would be associated with greater risk of incident CHD",
+      m_parentN:"10,500 adults aged ≥45 years",m_sites:"8 community clinics",m_geo:"in the southeastern US",m_dates:"2005 and 2008",
+      m_verb:"measured",m_tool:"immunoturbidimetric assays",m_timing:"at baseline",
+      m_method:"Cox proportional hazards models",m_measure:"hazard ratio (HR)",m_quant:"each 1-SD higher level of log-transformed hsCRP",
+      m_sub:true,m_subtext:"sex",
+      r_n:"9,812",r_age:"58.4",r_sd:"9.7",r_women:"54",r_racepct:"21",r_race:"Black",r_fuon:true,r_fu:"10.2 years",
+      r_ev:"rate",r_events:"612",r_pct:"6.2",r_rate:"6.3",r_per:"1,000",
+      r_main:"Higher hsCRP was associated with greater risk of incident CHD after adjustment for traditional risk factors, with similar associations in women and men.",
+      c_dir:"higher levels of",c_was:"were",c_risk:"greater",
+      c_interp:"Inflammation might represent a modifiable pathway among adults at risk for CHD."
+    };
+    for (var k3 in ex) keep[k3]=ex[k3];
+    state=keep; state.mode=mode;
+    loadUI(); save(); toast("Made-up example loaded (all numbers are fictional)");
+  }); });
+
+  $("#resAdd").addEventListener("click",function(){ state.x_rn=Math.min(5,resCount()+1); refresh(); save(); });
+  $("#resDel").addEventListener("click",function(){ var n=resCount(); ["dir","meas","p"].forEach(function(f){ delete state["x_r"+n+"_"+f]; var el=$('[data-k="x_r'+n+'_'+f+'"]'); if(el){el.value="";sizeInput(el);} }); state.x_rn=Math.max(1,n-1); refresh(); save(); });
+  $$("[data-mode-btn]").forEach(function(b){ b.addEventListener("click",function(){ state.mode=b.getAttribute("data-mode-btn"); refresh(); save(); window.scrollTo({top:0,behavior:"smooth"}); }); });
+
+  $$("input.fill,textarea.fill").forEach(function(el){ if(!el.getAttribute("aria-label")) el.setAttribute("aria-label",el.placeholder||"blank"); });
+  $$(".opt > input").forEach(function(el){ var t=el.parentNode.querySelector(".tag"); el.setAttribute("aria-label","Include option"+(t?" "+t.textContent:"")); });
+  loadUI();
+})();
+</script>
+</body>
+</html>
