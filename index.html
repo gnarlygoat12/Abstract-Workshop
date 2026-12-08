@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Art of the Abstract</title>
+<style>
+:root { --bg: #f6f7f9; --surface: #fff; --fg: #1b1f27; --muted: #5d6573; --line: #dde1e8; --basic: #2f55b4; --clin: #a3364a; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --bg: #12151b; --surface: #1a1e26; --fg: #e7eaf0; --muted: #9aa3b2; --line: #2c323d; --basic: #8aa7ee; --clin: #e08597; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 -apple-system, "Segoe UI", system-ui, sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 40px 16px; display: grid; gap: 16px; }
+h1 { font-size: 1.8rem; line-height: 1.2; margin: 0; }
+p { margin: 0; color: var(--muted); }
+a.card { display: grid; gap: 4px; text-decoration: none; color: inherit; background: var(--surface); border: 1px solid var(--line); border-left: 6px solid var(--c); border-radius: 12px; padding: 18px 20px; }
+a.card b { color: var(--c); font-size: 1.15rem; }
+a.card:hover, a.card:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+small { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>The Art of the Abstract: Knowing Your Audience</h1>
+  <p>CVRI workshop. Choose your breakout workbook. Your answers save on your own device and are not sent anywhere.</p>
+  <a class="card" style="--c: var(--basic)" href="AbstractWorkbook_Basic.html"><b>Basic Science workbook</b><span>For basic and translational scientists</span></a>
+  <a class="card" style="--c: var(--clin)" href="AbstractWorkbook_Clinical.html"><b>Clinical &amp; Epidemiology workbook</b><span>For clinical and population researchers</span></a>
+  <small>Original session content created by Gagan Bajaj, PhD, and Timothy Plante, MD. Edited and written into HTML by Ryan Savage-Hunt, PhD, Jenna Bourdeau, and Evelyn Thomas, with Claude Code.</small>
+</main>
+</body>
+</html>
